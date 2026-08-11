@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>甲殻機動隊 STAND ALONE CRAB</title>
+<style>
+:root{
+  --cyan:#2ad4ff; --red:#ff2e5a; --amber:#ffb830; --green:#39ff9e; --violet:#8b5cff;
+  --dmg:0;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:100%;height:100%;background:#000;overflow:hidden;
+  font-family:"Noto Sans JP","Hiragino Kaku Gothic ProN","Yu Gothic","Meiryo",system-ui,sans-serif;
+  color:#dff6ff;-webkit-font-smoothing:antialiased;user-select:none}
+body.locked{cursor:none}
+#gl{display:block;position:fixed;inset:0;width:100%;height:100%}
+.mono{font-family:ui-monospace,"SFMono-Regular",Menlo,Consolas,"Courier New",monospace}
+
+/* ---------- global overlays ---------- */
+#grain,#vig,#scan{position:fixed;inset:0;pointer-events:none;z-index:20}
+#vig{background:radial-gradient(ellipse at center,transparent 42%,rgba(0,0,0,.72) 100%);
+  box-shadow:inset 0 0 220px rgba(0,0,0,.9)}
+#scan{background:repeating-linear-gradient(to bottom,rgba(255,255,255,.028) 0 1px,transparent 1px 3px);
+  mix-blend-mode:overlay;opacity:.55}
+#dmgv{position:fixed;inset:0;pointer-events:none;z-index:21;
+  background:radial-gradient(ellipse at center,transparent 35%,rgba(255,20,50,.85) 110%);
+  opacity:var(--dmg);transition:opacity .18s}
+body.camo #tint{opacity:.5}
+#tint{position:fixed;inset:0;pointer-events:none;z-index:19;background:linear-gradient(180deg,rgba(20,90,140,.18),rgba(10,40,80,.28));opacity:.18;transition:opacity .5s}
+#flash{position:fixed;inset:0;pointer-events:none;z-index:40;opacity:0;transition:opacity .25s;background:#fff}
+#fade{position:fixed;inset:0;background:#000;z-index:60;opacity:0;pointer-events:none}
+#cine{position:fixed;inset:0;pointer-events:none;z-index:35;opacity:0;transition:opacity .6s}
+#cine.on{opacity:1}
+#cine::before,#cine::after{content:'';position:absolute;left:0;right:0;height:11vh;background:#000}
+#cine::before{top:0}#cine::after{bottom:0}
+
+/* ---------- HUD ---------- */
+#hud{position:fixed;inset:0;z-index:25;pointer-events:none;opacity:0;transition:opacity .8s}
+#hud.on{opacity:1}
+.panel{position:absolute;background:linear-gradient(180deg,rgba(4,12,20,.72),rgba(3,8,14,.55));
+  border:1px solid rgba(42,212,255,.28);backdrop-filter:blur(2px)}
+.panel::before,.panel::after{content:'';position:absolute;width:10px;height:10px;border:2px solid var(--cyan)}
+.panel::before{left:-1px;top:-1px;border-right:0;border-bottom:0}
+.panel::after{right:-1px;bottom:-1px;border-left:0;border-top:0}
+.lbl{font-size:9px;letter-spacing:.22em;color:#5fd0ee;opacity:.9}
+.bar{height:7px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);position:relative;overflow:hidden}
+.bar>i{display:block;height:100%;width:100%;transition:width .12s linear}
+#hpFill{background:linear-gradient(90deg,#0af,#7ff0ff);box-shadow:0 0 12px #2ad4ff}
+.bar.low>i{background:linear-gradient(90deg,#f22,#ff8a5a);box-shadow:0 0 14px #ff2e5a;animation:pulseb .5s infinite alternate}
+@keyframes pulseb{to{opacity:.55}}
+#shellFill{background:linear-gradient(90deg,#3a6,#9dff5a);box-shadow:0 0 10px #39ff9e}
+#camoFill{background:linear-gradient(90deg,#63f,#c9a6ff);box-shadow:0 0 10px #8b5cff}
+#presFill{background:linear-gradient(90deg,#1b8fc0,#dffaff);box-shadow:0 0 10px #8fe8ff}
+
+#pStat{left:22px;top:20px;width:280px;padding:10px 12px 12px}
+#pStat .nm{font-size:13px;letter-spacing:.12em;color:#eafcff}
+#pStat .nm span{font-size:9px;color:#5fd0ee;letter-spacing:.2em;margin-left:6px}
+#pStat .row{display:flex;align-items:center;gap:8px;margin-top:7px}
+#pStat .row .lbl{width:44px;flex:0 0 44px}
+#pStat .row .bar{flex:1 1 auto}
+
+#objBox{right:22px;top:20px;max-width:360px;padding:10px 14px}
+#objBox.pulse{animation:objp .8s ease-out}
+@keyframes objp{0%{box-shadow:0 0 0 0 rgba(42,212,255,.6)}100%{box-shadow:0 0 0 22px rgba(42,212,255,0)}}
+#objBox .lbl{margin-bottom:5px}
+#objText{font-size:13px;line-height:1.55;color:#e8fbff}
+#objText b{color:var(--amber)}
+
+#velBox{left:50%;bottom:22px;transform:translateX(-50%);width:330px;padding:9px 14px 11px;text-align:center}
+#velNum{font-size:38px;line-height:1;letter-spacing:.02em;color:#eafcff;text-shadow:0 0 22px var(--cyan)}
+#velBox .unit{font-size:11px;color:#7fe4ff;letter-spacing:.2em;margin-left:6px}
+#velBar{background:linear-gradient(90deg,#2ad4ff,#eaffff);box-shadow:0 0 14px #2ad4ff}
+.bar.max>i{background:linear-gradient(90deg,#ffb830,#fff2c0);box-shadow:0 0 20px #ffb830}
+#velTag{font-size:9px;letter-spacing:.3em;color:#ffb830;margin-top:4px}
+
+#camoBox{left:22px;bottom:22px;width:258px;padding:9px 12px 11px}
+#camoBox .lbl{white-space:nowrap}
+
+#radarBox{right:22px;bottom:22px;width:202px;padding:8px 9px 7px}
+#radarBox .lbl{margin-bottom:6px}
+#radarBox .lbl span{color:#ffb830;letter-spacing:.16em}
+#radar{display:block;position:static;inset:auto;width:184px;height:184px;filter:drop-shadow(0 0 10px rgba(42,212,255,.25))}
+#moltReady{position:absolute;left:22px;bottom:142px;font-size:11px;letter-spacing:.24em;color:var(--amber);
+  border:1px solid rgba(255,184,48,.5);padding:6px 10px;background:rgba(30,16,0,.6);opacity:0;transition:opacity .3s}
+#moltReady.on{opacity:1;animation:blink 1.4s infinite}
+@keyframes blink{50%{opacity:.45}}
+
+#statusList{position:absolute;right:24px;top:120px;text-align:right;display:flex;flex-direction:column;gap:5px;align-items:flex-end}
+#statusList .s{font-size:10px;letter-spacing:.18em;padding:3px 8px;border-left:2px solid var(--cyan);background:rgba(4,14,22,.6)}
+#statusList .s.bad{border-color:var(--red);color:#ffb3c2}
+#killfeed{position:absolute;right:24px;top:210px;text-align:right;display:flex;flex-direction:column;gap:4px;align-items:flex-end}
+.kf{font-size:10px;letter-spacing:.1em;background:rgba(20,4,10,.7);border-right:2px solid var(--red);padding:3px 8px;
+  transition:opacity .6s,transform .6s}
+.kf .x{color:var(--red)}.kf .dim{opacity:.5}
+.kf.out{opacity:0;transform:translateX(20px)}
+
+/* crosshair + hack ring */
+#center{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:180px;height:180px}
+#cross{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:22px;height:22px;opacity:.85}
+#cross::before,#cross::after{content:'';position:absolute;background:rgba(180,245,255,.85);box-shadow:0 0 6px var(--cyan)}
+#cross::before{left:50%;top:0;width:1px;height:7px;transform:translateX(-50%)}
+#cross::after{left:50%;bottom:0;width:1px;height:7px;transform:translateX(-50%)}
+#hitmark{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(1.6);opacity:0;
+  font-size:26px;color:#fff;text-shadow:0 0 12px #ff2e5a}
+#hitmark.on{animation:hm .25s ease-out}
+@keyframes hm{0%{opacity:1;transform:translate(-50%,-50%) scale(.7)}100%{opacity:0;transform:translate(-50%,-50%) scale(1.5)}}
+#hackring{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);opacity:0;transition:opacity .2s;text-align:center}
+#hackring.on{opacity:1}
+#hackring svg{display:block;margin:0 auto}
+#hackFill{transition:stroke-dashoffset .08s linear}
+#hackLabel{margin-top:8px;font-size:11px;line-height:1.5;letter-spacing:.08em;color:#dff6ff;text-shadow:0 0 8px #000}
+#hackLabel span{font-size:9px;color:#5fd0ee;letter-spacing:.16em}
+#hackLabel em{font-size:9px;color:var(--amber);font-style:normal;letter-spacing:.2em}
+
+#waypoint{position:absolute;left:0;top:0;opacity:0;transition:opacity .3s;transform-origin:center;
+  margin-left:-30px;margin-top:-26px;text-align:center;width:60px}
+#waypoint.on{opacity:.95}
+#waypoint.behind{filter:hue-rotate(150deg)}
+.wpd{font-size:15px;color:var(--cyan);text-shadow:0 0 12px var(--cyan);animation:blink 1.6s infinite}
+.wpt{font-size:9px;letter-spacing:.14em;color:#bfeeff;text-shadow:0 0 6px #000;white-space:nowrap}
+
+#detected{position:absolute;left:50%;top:16%;transform:translateX(-50%);opacity:0;transition:opacity .2s;
+  font-size:13px;letter-spacing:.34em;color:var(--red);text-shadow:0 0 18px var(--red)}
+#detected.on{opacity:1;animation:blink .35s infinite}
+
+/* comms */
+#comms{position:absolute;left:22px;bottom:120px;width:min(520px,46vw);display:flex;gap:12px;align-items:flex-start;
+  padding:12px;background:linear-gradient(120deg,rgba(3,10,18,.88),rgba(3,10,18,.55));
+  border-left:2px solid var(--cc,#2ad4ff);opacity:0;transform:translateX(-16px);transition:opacity .3s,transform .3s;
+  box-shadow:0 0 40px rgba(0,0,0,.6)}
+#comms.on{opacity:1;transform:none}
+#comPort{width:62px;height:62px;flex:0 0 62px;border:1px solid var(--cc);background:rgba(0,20,30,.5);position:relative;overflow:hidden}
+#comPort svg{width:100%;height:100%}
+#comPort .pg{fill:none;stroke:var(--pc);stroke-width:2.2;stroke-linecap:round}
+#comPort .pg .e{fill:var(--pc);stroke:none}
+#comPort::after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(to bottom,rgba(255,255,255,.07) 0 1px,transparent 1px 3px)}
+#comName{font-size:11px;letter-spacing:.18em;color:var(--cc);margin-bottom:5px}
+#comText{font-size:13px;line-height:1.65;min-height:2.6em}
+
+#subs{position:absolute;left:50%;bottom:218px;transform:translateX(-50%);max-width:76vw;text-align:center;
+  font-size:14px;line-height:1.7;color:#e6f8ff;text-shadow:0 2px 10px #000;opacity:0;transition:opacity .35s}
+#subs.on{opacity:1}
+#subs b{color:var(--cyan);letter-spacing:.1em}
+
+#warn{position:absolute;left:50%;top:22%;transform:translateX(-50%);text-align:center;opacity:0;transition:opacity .3s}
+#warn.on{opacity:1}
+.wt{font-size:14px;letter-spacing:.3em;color:var(--amber);text-shadow:0 0 18px rgba(255,184,48,.7)}
+.ws{font-size:11px;letter-spacing:.1em;color:#cfe9f5;margin-top:4px}
+
+#bigtext{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);text-align:center;opacity:0;z-index:30}
+#bigtext.on{animation:bigin 3.2s ease-out forwards}
+@keyframes bigin{0%{opacity:0;letter-spacing:.6em;filter:blur(9px)}14%{opacity:1;letter-spacing:.16em;filter:blur(0)}
+  78%{opacity:1}100%{opacity:0}}
+.bt{font-size:clamp(26px,5.2vw,64px);font-weight:700;letter-spacing:.16em;
+  -webkit-text-stroke:1px rgba(0,0,0,.9);paint-order:stroke fill}
+.bs{font-size:12px;letter-spacing:.3em;color:#bfe6f4;margin-top:10px;
+  text-shadow:-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000,1px 1px 0 #000,0 0 12px rgba(0,0,0,.95)}
+
+#report{position:absolute;right:24px;top:50%;transform:translate(24px,-50%);width:min(430px,40vw);
+  padding:14px 16px;background:linear-gradient(140deg,rgba(2,10,16,.94),rgba(2,8,14,.72));
+  border:1px solid var(--rc,#2ad4ff);opacity:0;transition:opacity .4s,transform .4s;z-index:28}
+#report.on{opacity:1;transform:translate(0,-50%)}
+.rh{font-size:11px;letter-spacing:.24em;color:var(--rc);margin-bottom:9px;border-bottom:1px solid rgba(255,255,255,.12);padding-bottom:7px}
+.rl{font-size:12.5px;line-height:1.7;opacity:0;animation:rlin .5s ease-out forwards}
+@keyframes rlin{from{opacity:0;transform:translateX(10px)}to{opacity:1;transform:none}}
+
+#notif{position:absolute;right:24px;bottom:262px;width:320px;padding:11px 13px;background:rgba(8,14,22,.95);
+  border:1px solid rgba(255,255,255,.16);border-left:3px solid var(--cyan);opacity:0;transform:translateY(14px);
+  transition:opacity .4s,transform .4s;z-index:27}
+#notif.on{opacity:1;transform:none}
+.nh{font-size:12px;color:#eafcff;margin-bottom:4px}
+.nb{font-size:10.5px;line-height:1.55;color:#a8c8d8}
+
+/* ---------- title ---------- */
+#title{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  background:radial-gradient(ellipse at center,rgba(0,10,20,.35),rgba(0,0,0,.86));transition:opacity 1s}
+#title.gone{opacity:0;pointer-events:none}
+#logo{text-align:center}
+.jp{font-size:clamp(30px,6.6vw,80px);font-weight:800;letter-spacing:.22em;color:#eafcff;
+  text-shadow:0 0 40px rgba(42,212,255,.6),0 0 90px rgba(255,46,90,.3);position:relative}
+.jp::after{content:'甲殻機動隊';position:absolute;left:0;top:0;color:var(--red);opacity:.55;
+  animation:glitch 3.4s infinite;clip-path:inset(0 0 62% 0)}
+@keyframes glitch{0%,86%{transform:none;opacity:0}88%{transform:translate(-4px,1px);opacity:.7}
+  90%{transform:translate(4px,-1px)}92%{transform:translate(-2px,0)}94%,100%{transform:none;opacity:0}}
+.en{font-size:clamp(13px,2.3vw,26px);letter-spacing:.5em;color:var(--cyan);margin-top:14px;text-shadow:0 0 22px var(--cyan)}
+.tag{font-size:11px;letter-spacing:.34em;color:#7fb8cc;margin-top:22px}
+#startBtn{margin-top:40px;padding:14px 44px;font-size:13px;letter-spacing:.34em;color:#eafcff;cursor:pointer;
+  background:rgba(6,20,30,.7);border:1px solid var(--cyan);transition:.25s;font-family:inherit}
+#startBtn:hover{background:var(--cyan);color:#021018;box-shadow:0 0 34px var(--cyan)}
+#ctrls{margin-top:34px;display:grid;grid-template-columns:auto auto;gap:5px 20px;font-size:10.5px;color:#9fd0e0;letter-spacing:.08em}
+#ctrls b{color:var(--amber);font-weight:600}
+#note{position:fixed;bottom:16px;left:0;right:0;text-align:center;font-size:10px;letter-spacing:.18em;color:#4d7a8c}
+
+#pause{position:fixed;inset:0;z-index:45;display:none;align-items:center;justify-content:center;flex-direction:column;
+  background:rgba(0,6,12,.82)}
+#pause.on{display:flex}
+#pause .p1{font-size:20px;letter-spacing:.4em;color:var(--cyan)}
+#resumeBtn,#restartBtn{margin-top:26px;padding:12px 34px;font-size:12px;letter-spacing:.3em;color:#eafcff;cursor:pointer;
+  background:rgba(6,20,30,.7);border:1px solid var(--cyan);font-family:inherit}
+#resumeBtn:hover,#restartBtn:hover{background:var(--cyan);color:#021018}
+
+/* narration / cine text */
+/* narration & cinematic text sit on top of neon city, so they need a hard outline */
+.outlined{
+  text-shadow:
+    -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000, 2px 2px 0 #000,
+    -2px 0 0 #000, 2px 0 0 #000, 0 -2px 0 #000, 0 2px 0 #000,
+    -3px 0 1px #000, 3px 0 1px #000, 0 -3px 1px #000, 0 3px 1px #000,
+    0 0 10px rgba(0,0,0,.95), 0 0 22px rgba(0,0,0,.85), 0 4px 26px rgba(0,0,0,.9);
+}
+#narr{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);text-align:center;z-index:38;opacity:0;
+  transition:opacity .8s;width:86vw;padding:46px 40px}
+/* soft scrim that fades to fully transparent at its own edge — no visible seam */
+#narr::before{content:'';position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:-1;
+  width:min(2000px,180vw);height:min(620px,80vh);pointer-events:none;
+  background:radial-gradient(ellipse closest-side at center,
+    rgba(0,0,0,.88) 0%,rgba(0,0,0,.72) 30%,rgba(0,0,0,.38) 62%,rgba(0,0,0,0) 100%)}
+#narr.on{opacity:1}
+.n1{font-size:clamp(16px,2.6vw,28px);line-height:1.8;letter-spacing:.14em;color:#f2fdff;
+  text-shadow:
+    -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000, 2px 2px 0 #000,
+    -2px 0 0 #000, 2px 0 0 #000, 0 -2px 0 #000, 0 2px 0 #000,
+    -3px 0 1px #000, 3px 0 1px #000, 0 -3px 1px #000, 0 3px 1px #000,
+    0 0 12px rgba(0,0,0,.95), 0 0 26px rgba(0,0,0,.85), 0 0 30px rgba(42,212,255,.35)}
+.n2{font-size:clamp(13px,1.9vw,20px);letter-spacing:.3em;color:#ff6a86;margin-top:12px;
+  text-shadow:
+    -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000, 2px 2px 0 #000,
+    -2px 0 0 #000, 2px 0 0 #000, 0 -2px 0 #000, 0 2px 0 #000,
+    0 0 12px rgba(0,0,0,.95), 0 0 24px rgba(0,0,0,.8), 0 0 26px rgba(255,46,90,.4)}
+#cinetext{position:fixed;left:50%;bottom:13vh;transform:translateX(-50%);text-align:center;z-index:38;opacity:0;
+  transition:opacity .5s;width:84vw;padding:26px 34px}
+#cinetext::before{content:'';position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:-1;
+  width:min(1900px,175vw);height:min(430px,46vh);pointer-events:none;
+  background:radial-gradient(ellipse closest-side at center,
+    rgba(0,0,0,.84) 0%,rgba(0,0,0,.66) 32%,rgba(0,0,0,.32) 64%,rgba(0,0,0,0) 100%)}
+#cinetext.on{opacity:1}
+.cn{font-size:11px;letter-spacing:.3em;color:var(--cc,#2ad4ff);margin-bottom:10px;
+  text-shadow:-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000,1px 1px 0 #000,0 0 10px rgba(0,0,0,.95)}
+.ct{font-size:clamp(15px,2.3vw,26px);line-height:1.8;letter-spacing:.1em;color:#f4fdff;
+  text-shadow:
+    -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000, 2px 2px 0 #000,
+    -2px 0 0 #000, 2px 0 0 #000, 0 -2px 0 #000, 0 2px 0 #000,
+    -3px 0 1px #000, 3px 0 1px #000, 0 -3px 1px #000, 0 3px 1px #000,
+    0 0 12px rgba(0,0,0,.95), 0 2px 26px rgba(0,0,0,.9)}
+.ct.nar{color:#dcf0fa;font-size:clamp(14px,2vw,22px)}
+#skipBtn{position:fixed;right:26px;bottom:26px;z-index:39;padding:8px 18px;font-size:10px;letter-spacing:.26em;
+  color:#9fd0e0;background:rgba(4,12,20,.7);border:1px solid rgba(159,208,224,.4);cursor:pointer;display:none;font-family:inherit}
+#skipBtn.on{display:block}
+
+/* ending */
+#end{position:fixed;inset:0;z-index:70;background:#000;display:none;flex-direction:column;align-items:center;justify-content:center;padding:26px 34px}
+#end.on{display:flex}
+#endTitle{font-size:clamp(19px,4.5vw,54px);font-weight:800;letter-spacing:.2em;color:#fff;
+  text-shadow:0 0 60px rgba(255,255,255,.35);animation:endin 3.4s ease-out}
+@keyframes endin{0%{opacity:0;letter-spacing:1.2em;filter:blur(16px)}60%{opacity:1;letter-spacing:.2em;filter:blur(0)}}
+#endStats{margin-top:26px;display:block;font-size:12px;line-height:1.9;letter-spacing:.16em;color:#7fb8cc;text-align:center;opacity:0;transition:opacity 2s}
+#endStats.on{opacity:1}
+#endCredits{margin-top:22px;display:block;font-size:11px;line-height:1.85;letter-spacing:.1em;color:#8fc4d8;
+  text-align:center;opacity:0;transition:opacity 2s}
+#endCredits.on{opacity:1}
+#endCredits b{color:#eafcff;font-weight:600}
+#endCredits .sec{color:var(--cyan);font-size:10px;letter-spacing:.3em;margin-top:14px}
+#restartBtn{margin-top:30px}
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="tint"></div>
+<div id="scan"></div>
+<div id="vig"></div>
+<div id="dmgv"></div>
+<div id="flash"></div>
+<div id="cine"></div>
+
+<div id="hud">
+  <div class="panel" id="pStat">
+    <div class="nm">草薙モクズ 少佐<span>MAJ. M. KUSANAGI</span></div>
+    <div class="row"><div class="lbl">HP</div><div class="bar"><i id="hpFill"></i></div></div>
+    <div class="row"><div class="lbl">SHELL</div><div class="bar"><i id="shellFill"></i></div></div>
+  </div>
+
+  <div class="panel" id="objBox">
+    <div class="lbl">CURRENT OBJECTIVE / 現在任務</div>
+    <div id="objText">—</div>
+  </div>
+
+  <div class="panel" id="camoBox">
+    <div class="lbl">CAVITATION PRESSURE [右クリック]</div>
+    <div class="bar" style="margin-top:6px"><i id="presFill"></i></div>
+    <div class="lbl" style="margin-top:9px">THERMOPTIC CAMOUFLAGE [Q]</div>
+    <div class="bar" style="margin-top:6px"><i id="camoFill"></i></div>
+  </div>
+  <div id="moltReady">MOLTING READY　[R]</div>
+
+  <div class="panel" id="velBox">
+    <div class="lbl">SIDEWAYS VELOCITY / 横歩き速度</div>
+    <div><span id="velNum" class="mono">0.0</span><span class="unit mono">CRAB/s</span></div>
+    <div class="bar" style="margin-top:6px"><i id="velBar"></i></div>
+    <div id="velTag" class="mono">IDLE</div>
+  </div>
+
+  <div class="panel" id="radarBox">
+    <div class="lbl">TACTICAL RADAR / 周辺走査　<span id="radarRange">60m</span></div>
+    <canvas id="radar" width="184" height="184"></canvas>
+  </div>
+
+  <div id="statusList"></div>
+  <div id="killfeed"></div>
+
+  <div id="center">
+    <div id="cross"></div>
+    <div id="hitmark">✕</div>
+    <div id="hackring">
+      <svg width="64" height="64" viewBox="0 0 64 64">
+        <circle cx="32" cy="32" r="26" fill="none" stroke="rgba(255,255,255,.15)" stroke-width="3"/>
+        <circle id="hackFill" cx="32" cy="32" r="26" fill="none" stroke="#2ad4ff" stroke-width="3"
+          stroke-dasharray="163.4" stroke-dashoffset="163.4" transform="rotate(-90 32 32)"
+          style="filter:drop-shadow(0 0 6px #2ad4ff)"/>
+      </svg>
+      <div id="hackLabel"></div>
+    </div>
+  </div>
+
+  <div id="waypoint"></div>
+  <div id="detected">! 発見された !</div>
+  <div id="comms"><div id="comPort"></div><div><div id="comName"></div><div id="comText"></div></div></div>
+  <div id="subs"></div>
+  <div id="warn"></div>
+  <div id="report"></div>
+  <div id="notif"></div>
+</div>
+
+<div id="bigtext"></div>
+<div id="narr"></div>
+<div id="cinetext"></div>
+<button id="skipBtn">SKIP ▸</button>
+<div id="fade"></div>
+
+<div id="title">
+  <div id="logo">
+    <div class="jp">甲殻機動隊</div>
+    <div class="en">STAND ALONE CRAB</div>
+    <div class="tag">水産公安9課 ／ PUBLIC FISHERIES SECURITY SECTION 9</div>
+  </div>
+  <button id="startBtn">▶ 出 動</button>
+  <div id="ctrls">
+    <b>W A S D</b><span>移動（横は異常に速い／前後は絶望的に遅い）</span>
+    <b>MOUSE</b><span>視点</span>
+    <b>左クリック</b><span>ハサミ攻撃（近接・高威力）</span>
+    <b>右クリック</b><span>水撃砲（遠距離・甲殻内圧を消費）</span>
+    <b>SHIFT</b><span>高速横歩き</span>
+    <b>SPACE</b><span>回避</span>
+    <b>E（長押し）</b><span>調査・甲殻ハック</span>
+    <b>Q</b><span>光学迷彩（静止中のみ完全遮蔽）</span>
+    <b>R</b><span>緊急脱皮（一度だけ）</span>
+  </div>
+  <div id="note">クリックでマウスロック / ESC で解除　—　推奨：フルスクリーン・音量ON</div>
+</div>
+
+<div id="pause">
+  <div class="p1">PAUSED</div>
+  <div style="font-size:11px;letter-spacing:.2em;color:#7fb8cc;margin-top:12px">義殻同期を一時停止しています</div>
+  <button id="resumeBtn">▶ 再 開</button>
+</div>
+
+<div id="end">
+  <div id="endTitle"></div>
+  <div id="endCredits">
+    <div class="sec">水産公安9課 / SECTION 9</div>
+    <div><b>草薙モクズ 少佐</b>　全身義殻　—　残っている生体部品：0</div>
+    <div><b>伊勢エビ</b>　重装備　—　ツッコミ担当</div>
+    <div><b>ヤドカリ捜査官</b>　天然殻派　—　「俺はこの殻が気に入ってるんですよ」</div>
+    <div><b>フジツボ課長</b>　情報収集　—　本作中、一歩も動かず</div>
+    <div><b>タラバコマ</b>　AI支援ユニット　—　分類上はヤドカリの仲間（本人未承認）</div>
+    <div class="sec">事件記録</div>
+    <div>《笑い蟹》：実在せず</div>
+    <div>最初の投稿：「最近カニって右に歩いてない？」</div>
+    <div>被引用回数：1,204,883</div>
+    <div>新たに判明した事実：0件</div>
+    <div class="sec">—</div>
+    <div>「我々の仕事はスタンドプレーから生じるチームワークだ」</div>
+    <div>そして誰も、右に歩き始めた理由を思い出せなかった。</div>
+  </div>
+  <div id="endStats"></div>
+  <button id="restartBtn">▶ 再 起 動</button>
+</div>
+
+<script>/*__THREE__*/</script>
+<script>/*__GAME__*/</script>
+</body>
+</html>

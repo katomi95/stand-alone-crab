@@ -1,0 +1,17 @@
+# dependencies
+node_modules/
+
+# generated three.js bundle (recreate with: npm run vendor)
+vendor/three.iife.js
+
+# logs & scratch
+*.log
+npm-debug.log*
+.tmp/
+tmp/
+
+# editors / OS
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

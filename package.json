@@ -1,0 +1,25 @@
+{
+  "name": "stand-alone-crab",
+  "version": "1.0.0",
+  "description": "甲殻機動隊 STAND ALONE CRAB — ブラウザで遊べる短編3Dアクション。全登場人物が甲殻類のサイバーパンク・パロディ。",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "vendor": "esbuild scripts/three-entry.js --bundle --format=iife --global-name=THREE --minify --legal-comments=none --outfile=vendor/three.iife.js",
+    "build": "node build.js",
+    "start": "npx --yes serve -l 8080 .",
+    "smoke": "node tools/smoke-test.js"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "three": "^0.185.1"
+  },
+  "keywords": [
+    "game",
+    "threejs",
+    "webgl",
+    "cyberpunk",
+    "crab",
+    "parody"
+  ]
+}
